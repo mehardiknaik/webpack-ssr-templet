@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Link, useParams } from 'react-router';
-import { useApi, useApiRefresh } from '@/client/api/ApiCache';
+import { useApi, useApiRefresh } from '@/client/api/useApi';
 import { fetchUser } from '@/client/api/users';
 import style from "./index.module.css"
 

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { useApi, useApiRefresh } from '@/client/api/ApiCache';
+import { useApi, useApiRefresh } from '@/client/api/useApi';
 import { fetchUsers } from '@/client/api/users';
 // import { Skeleton, User } from "@/client/components/User"
 import style from "./index.module.scss"
@@ -9,7 +9,7 @@ const User = lazy(() => import("@/client/components/User"))
 const sk = Array.from({ length: 10 }).fill(1)
 
 const UserList = () => {
-  const users = useApi('users', fetchUsers, { cache: typeof window !== "undefined" });
+  const users = useApi('users', fetchUsers, { cache: true });
   return (
     <>
       {users?.map((user, index) => (

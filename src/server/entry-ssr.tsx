@@ -3,7 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { renderToPipeableStream } from 'react-dom/server';
 import { StaticRouter, matchRoutes } from 'react-router';
 import Root from '@/client/Root';
-import { dehydrate, type ApiCache } from '@/client/api/ApiCache';
+import { makeStore } from '@/client/store';
+import { dehydrateApi } from '@/client/store/apiThunks';
 import routes, { getBasename } from '@/client/routes';
 import { SsrChunksContext } from '@/client/util/withChunk';
 
@@ -89,15 +90,15 @@ export function render(
 
     const [head, tail] = applyPublicPath(setSsr(template), publicPath).split(PLACEHOLDER);
 
-    // Filled by useApi() during render; resolved entries are streamed to the client
-    const apiCache: ApiCache = new Map();
+    // Filled by useApi() during render; fulfilled entries are streamed to the client
+    const store = makeStore();
     const sentKeys = new Set<string>();
 
     const app = (
         // withChunk (added to lazy() by scripts/babel-plugin-lazy-chunk.js) reads this to link the CSS/JS of the chunks it renders
         <SsrChunksContext value={{ manifest, publicPath }}>
             <StaticRouter location={url} basename={basename}>
-                <Root apiCache={apiCache} />
+                <Root store={store} />
             </StaticRouter>
         </SsrChunksContext>
     );
@@ -122,13 +123,13 @@ export function render(
                 transform(chunk, _encoding, callback) {
                     if (betweenBatches) {
                         betweenBatches = false;
-                        const scripts = dehydrate(apiCache, sentKeys);
+                        const scripts = store.dispatch(dehydrateApi(sentKeys));
                         if (scripts) this.push(scripts);
                     }
                     callback(null, chunk);
                 },
                 flush(callback) {
-                    this.push(dehydrate(apiCache, sentKeys) + tail);
+                    this.push(store.dispatch(dehydrateApi(sentKeys)) + tail);
                     callback();
                 }
             });
