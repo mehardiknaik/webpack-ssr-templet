@@ -19,7 +19,15 @@ const Home = withSuspense(
 const About = withSuspense(
   lazy(() => import('@/client/pages/About')),
   <div>Loading About....</div>
+)
+const Login = withSuspense(
+  lazy(() => import('@/client/pages/Login')),
+  <div>Loading Login....</div>
 );
+const AuthGaurd = withSuspense(
+  lazy(() => import('@/client/components/AuthGuard')),
+  <div>Loading AuthGuard....</div>
+)
 const Users = withSuspense(
   lazy(() => import('@/client/pages/Users')),
   <div>Loading Users....</div>
@@ -55,8 +63,16 @@ const routes: RouteObject[] = [
     children: [
       { index: true, element: <Home /> },
       { path: 'about', element: <About /> },
-      { path: 'users', element: <Users /> },
-      { path: 'users/:id', element: <UserDetail /> },
+      { path: 'login', element: <Login /> },
+      {
+        path: '/', element: <AuthGaurd />,
+        children: [{
+          path: 'users', element: <Users />, handle: {
+            auth: true
+          }
+        },
+        { path: 'users/:id', element: <UserDetail /> },]
+      },
       { path: '*', element: <NotFound /> }
     ]
   }

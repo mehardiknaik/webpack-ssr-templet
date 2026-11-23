@@ -5,11 +5,17 @@
   background-color: #f0f0f0;
 }
 
+.container {
+  display: flex;
+  justify-content: space-between;
+  background-color: #20232a;
+  padding: 16px 24px;
+}
+
 .nav {
   display: flex;
   gap: 16px;
-  padding: 16px 24px;
-  background-color: #20232a;
+
 }
 
 .link {
