@@ -1,6 +1,7 @@
 import { Transform } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { renderToPipeableStream } from 'react-dom/server';
+import type { ReactNode } from 'react';
+import { renderToPipeableStream, renderToString } from 'react-dom/server';
 import { StaticRouter, matchRoutes } from 'react-router';
 import Root from '@/client/Root';
 import { dehydrate, type ApiCache } from '@/client/api/ApiCache';
@@ -18,6 +19,12 @@ export interface RenderOptions {
      */
     publicPath?: string;
 }
+
+/**
+ * true: render with renderToString and send the whole page in one response (no streaming).
+ * false: stream with renderToPipeableStream.
+ */
+const STRING_RENDER = true;
 
 const PLACEHOLDER = '<!--html-placeholder-->';
 // Prefix the HTML template's asset URLs were built with (HtmlWebpackPlugin publicPath)
@@ -65,6 +72,29 @@ function setSsr(html: string) {
 }
 
 /**
+ * renderToString version of render(): one synchronous pass, no waiting on data.
+ * Suspense boundaries that wait on useApi() / lazy() ship their fallback, and the
+ * client fetches and renders them, like client-side rendering.
+ */
+function renderString(
+    res: ServerResponse,
+    app: ReactNode,
+    { head, tail, template, notFound }: { head: string; tail: string; template: string; notFound: boolean }
+) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    try {
+        const html = renderToString(app);
+        res.statusCode = notFound ? 404 : 200;
+        res.end(head + html + tail);
+    } catch (error) {
+        // Error outside any Suspense boundary: fall back to client-side render
+        console.error(error);
+        res.statusCode = 500;
+        res.end(template);
+    }
+}
+
+/**
  * Streams the React app into the HTML template at PLACEHOLDER.
  * Falls back to the plain template (client-side render) if the shell fails.
  */
@@ -101,6 +131,16 @@ export function render(
             </StaticRouter>
         </SsrChunksContext>
     );
+
+    if (STRING_RENDER) {
+        renderString(res, app, {
+            head,
+            tail,
+            template: applyPublicPath(template, publicPath),
+            notFound
+        });
+        return;
+    }
 
     // Browsers: onShellReady streams the shell (with Suspense fallbacks) now, resolved boundaries follow.
     // Bots: onAllReady waits for every Suspense boundary, so the HTML has full content inline.
